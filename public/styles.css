@@ -259,6 +259,10 @@ button.link {
   font-variant-numeric: tabular-nums;
 }
 
+.modules label .muted {
+  font-size: 14px;
+}
+
 .modules input[type='checkbox'] {
   width: 18px;
   height: 18px;

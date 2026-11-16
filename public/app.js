@@ -16,7 +16,8 @@ const chosenSubjects = new Set();
 
 const norm = (s) => s.toLowerCase().replace(/\s+/g, ' ');
 const subjectOf = (m) => (m.match(/^[A-Za-z]+/) || [''])[0].toUpperCase(); // same as src/lib.js
-const shownModules = () => course.m.filter((m) => chosenSubjects.has(subjectOf(m)));
+const moduleName = (m) => index.names[m] || index.names[m.split('_')[0]] || ''; // same as src/lib.js
+const shownModules =() => course.m.filter((m) => chosenSubjects.has(subjectOf(m)));
 
 // ---------- step 1: course ----------
 
@@ -115,7 +116,15 @@ function renderModules() {
       box.checked ? ticked.add(m) : ticked.delete(m);
       updateLinks();
     });
-    label.append(box, ` ${m}`);
+    const code = document.createElement('span');
+    code.textContent = m;
+    label.append(box, code);
+    if (moduleName(m)) {
+      const title = document.createElement('span');
+      title.className = 'muted';
+      title.textContent = moduleName(m);
+      label.append(title);
+    }
     li.append(label);
 
     const groups = index.groups[m];
@@ -138,7 +147,7 @@ function renderModules() {
 
 function filterModules() {
   const q = norm($('moduleFilter').value.trim());
-  for (const li of $('moduleList').children) if (li.dataset.module) li.hidden = !!q && !norm(li.dataset.module).includes(q);
+  for (const li of $('moduleList').children) if (li.dataset.module) li.hidden = !!q && !norm(`${li.dataset.module} ${moduleName(li.dataset.module)}`).includes(q);
 }
 
 function setAll(on) {

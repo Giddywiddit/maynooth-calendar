@@ -8,6 +8,9 @@ export const periodHour = (period) => 8 + Number(period);
 // The letters a module code starts with name its subject: CS181 -> CS.
 export const subjectOf = (module) => (module.match(/^[A-Za-z]+/) || [''])[0].toUpperCase();
 
+// Tutorials and labs are separate modules ("MT382A_tut") that share the main module's name.
+export const moduleName = (names, module) => names[module] || names[module.split('_')[0]] || '';
+
 // Module codes can contain characters that don't belong in a file name ("ADF6/ADG600").
 export const slug = (s) => s.replace(/[^A-Za-z0-9_-]/g, (c) => `~${c.charCodeAt(0).toString(16)}`);
 
@@ -105,7 +108,7 @@ function fold(line) {
   return parts.join('\r\n ');
 }
 
-// events: [{ n: name, l: location, s: startMs, e: endMs, x?: canceled }]
+// events: [{ n: name, t?: module title, l: location, s: startMs, e: endMs, x?: canceled }]
 export function toIcs(events, { name, updated }) {
   const stamp = icsTime(updated);
   const lines = [
@@ -126,7 +129,7 @@ export function toIcs(events, { name, updated }) {
       `DTSTAMP:${stamp}`,
       `DTSTART:${icsTime(ev.s)}`,
       `DTEND:${icsTime(ev.e)}`,
-      `SUMMARY:${escapeText(ev.n)}`,
+      `SUMMARY:${escapeText(ev.t ? `${ev.n} · ${ev.t}` : ev.n)}`,
     );
     if (ev.l) lines.push(`LOCATION:${escapeText(ev.l)}`);
     if (ev.x) lines.push('STATUS:CANCELLED');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dublinToUtc, inGroup, parseSelection, slug, toIcs, weekEvents } from '../src/lib.js';
+import { dublinToUtc, inGroup, moduleName, parseSelection, slug, toIcs, weekEvents } from '../src/lib.js';
 
 const cls = (name, extra = {}) => ({
   substitution: false,
@@ -66,6 +66,13 @@ test('parseSelection and inGroup', () => {
   assert.ok(inGroup({ g: 'B' }, null), 'no group chosen keeps every group');
 });
 
+test('moduleName falls back to the main module for tutorials and labs', () => {
+  const names = { MT382A: 'History Of Mathematics' };
+  assert.equal(moduleName(names, 'MT382A'), 'History Of Mathematics');
+  assert.equal(moduleName(names, 'MT382A_tut'), 'History Of Mathematics');
+  assert.equal(moduleName(names, 'CS181'), '');
+});
+
 test('slug makes file-safe names', () => {
   assert.equal(slug('CS181_prac'), 'CS181_prac');
   assert.equal(slug('ADF6/ADG600'), 'ADF6~2fADG600');
@@ -75,7 +82,7 @@ test('toIcs writes valid escaped, folded events', () => {
   const s = Date.UTC(2026, 10, 16, 9);
   const ics = toIcs(
     [
-      { n: 'CS181/L1', l: 'ARTS, ANNEX; TH', s, e: s + 36e5 },
+      { n: 'CS181/L1', t: 'Graph Theory', l: 'ARTS, ANNEX; TH', s, e: s + 36e5 },
       { n: 'X'.repeat(100), s, e: s + 36e5, x: 1 },
     ],
     { name: 'CSEA 1 timetable', updated: s },
@@ -86,6 +93,7 @@ test('toIcs writes valid escaped, folded events', () => {
   assert.ok(lines.includes('DTSTART:20261116T090000Z'));
   assert.ok(lines.includes('DTEND:20261116T100000Z'));
   assert.ok(lines.includes('LOCATION:ARTS\\, ANNEX\\; TH'));
+  assert.ok(lines.includes('SUMMARY:CS181/L1 · Graph Theory'));
   assert.ok(lines.includes('STATUS:CANCELLED'));
   assert.equal(ics.match(/BEGIN:VEVENT/g).length, 2);
   for (const line of lines) assert.ok(Buffer.byteLength(line) <= 75, `line too long: ${line}`);

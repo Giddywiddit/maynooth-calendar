@@ -4,7 +4,7 @@
 //     m  modules to include, each optionally limited to one group
 //     c  course code, only used to name the calendar
 
-import { inGroup, parseSelection, slug, toIcs } from './lib.js';
+import { inGroup, moduleName, parseSelection, slug, toIcs } from './lib.js';
 
 const MAX_MODULES = 60;
 
@@ -20,7 +20,11 @@ async function calendar(url, env) {
 
   const index = await readJson(env, url, 'index.json');
   const lists = await Promise.all(
-    selection.map(async ({ module, group }) => ((await readJson(env, url, `m/${slug(module)}.json`)) || []).filter((ev) => inGroup(ev, group))),
+    selection.map(async ({ module, group }) => {
+      const title = moduleName(index.names, module);
+      const events = (await readJson(env, url, `m/${slug(module)}.json`)) || [];
+      return events.filter((ev) => inGroup(ev, group)).map((ev) => (title ? { ...ev, t: title } : ev));
+    }),
   );
   const events = lists.flat().sort((a, b) => a.s - b.s);
 

@@ -137,6 +137,8 @@ const index = {
   courses: courses.filter((c) => c.m.length).sort((a, b) => a.n.localeCompare(b.n)),
   groups,
   subjects,
+  // Module titles aren't in the timetable data; names/modules.json is filled in by hand.
+  names: JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'names', 'modules.json'), 'utf8')),
 };
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index));
 
