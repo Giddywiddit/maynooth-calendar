@@ -6,7 +6,7 @@
   "scripts": {
     "data": "node scripts/build-data.js",
     "dev": "wrangler dev",
-    "test": "node --test test/",
+    "test": "node --test test/*.test.js",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
