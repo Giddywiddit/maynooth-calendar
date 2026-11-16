@@ -94,10 +94,23 @@ for (const module of byModule.keys()) {
   const dept = departmentOf.get(module);
   if (dept) votes.get(prefix).set(dept, (votes.get(prefix).get(dept) || 0) + 1);
 }
+// Departments can hold several subjects (Physics has EP and MP), so known
+// subjects use the names from the MH201 course page instead.
+const SUBJECT_NAMES = {
+  BI: 'Biology',
+  CH: 'Chemistry',
+  CS: 'Computer Science',
+  DS: 'Data Science',
+  EE: 'Engineering Science',
+  EP: 'Experimental Physics',
+  MP: 'Mathematical Physics',
+  MT: 'Mathematics',
+  ST: 'Statistics',
+};
 const subjects = {};
 for (const [prefix, counts] of votes) {
   const top = [...counts].sort((a, b) => b[1] - a[1])[0];
-  subjects[prefix] = top ? titleCase(top[0]) : '';
+  subjects[prefix] = SUBJECT_NAMES[prefix] || (top ? titleCase(top[0]) : '');
 }
 
 // Selections in calendar links are "MODULE:GROUP,MODULE", so these characters can't appear in codes.
