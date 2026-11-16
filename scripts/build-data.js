@@ -113,6 +113,18 @@ for (const [prefix, counts] of votes) {
   subjects[prefix] = SUBJECT_NAMES[prefix] || (top ? titleCase(top[0]) : '');
 }
 
+// From third year, Maths splits into Applied (listed in names/subjects.json from
+// the MH201 course page) and Pure (every other 300/400-level MT module).
+const streams = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'names', 'subjects.json'), 'utf8'));
+const applied = new Set(streams['MT-applied'].modules);
+const moduleSubject = {};
+for (const module of byModule.keys()) {
+  const base = module.split('_')[0];
+  if (/^MT[34]/.test(base)) moduleSubject[module] = applied.has(base) ? 'MT-applied' : 'MT-pure';
+}
+subjects['MT-applied'] = streams['MT-applied'].name;
+subjects['MT-pure'] = 'Mathematics (Pure)';
+
 // Selections in calendar links are "MODULE:GROUP,MODULE", so these characters can't appear in codes.
 for (const [module, events] of byModule) {
   for (const s of [module, ...events.map((e) => e.group || '')]) {
@@ -137,6 +149,7 @@ const index = {
   courses: courses.filter((c) => c.m.length).sort((a, b) => a.n.localeCompare(b.n)),
   groups,
   subjects,
+  moduleSubject,
   // Module titles aren't in the timetable data; names/modules.json is filled in by hand.
   names: JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'names', 'modules.json'), 'utf8')),
 };

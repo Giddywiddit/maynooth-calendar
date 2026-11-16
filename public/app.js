@@ -15,7 +15,8 @@ const groupOf = new Map(); // module -> chosen group, absent = all groups
 const chosenSubjects = new Set();
 
 const norm = (s) => s.toLowerCase().replace(/\s+/g, ' ');
-const subjectOf = (m) => (m.match(/^[A-Za-z]+/) || [''])[0].toUpperCase(); // same as src/lib.js
+// The code's letters (as in src/lib.js), unless the module belongs to a split subject like Pure Maths.
+const subjectOf = (m) => index.moduleSubject[m] || (m.match(/^[A-Za-z]+/) || [''])[0].toUpperCase();
 const moduleName = (m) => index.names[m] || index.names[m.split('_')[0]] || ''; // same as src/lib.js
 const shownModules =() => course.m.filter((m) => chosenSubjects.has(subjectOf(m)));
 
@@ -85,7 +86,8 @@ function renderSubjects() {
     btn.type = 'button';
     btn.setAttribute('aria-pressed', 'false');
     btn.innerHTML = '<span></span> <span class="muted"></span>';
-    btn.firstChild.textContent = name(s) ? `${s} · ${name(s)}` : s;
+    const code = s.split('-')[0]; // "MT-pure" -> "MT"
+    btn.firstChild.textContent = name(s) ? `${code} · ${name(s)}` : code;
     btn.lastChild.textContent = counts.get(s);
     btn.addEventListener('click', () => {
       const on = !chosenSubjects.has(s);
