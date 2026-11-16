@@ -8,13 +8,17 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { periodHour, slug, weekEvents } from '../src/lib.js';
+import { periodHour, slug, subjectOf, weekEvents } from '../src/lib.js';
 
 const API = 'https://timetable.maynoothuniversity.ie/api/';
 const OUT = path.join(import.meta.dirname, '..', 'public', 'data');
 const PARALLEL = 4; // keep the load on Maynooth's server small
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const SMALL_WORDS = new Set(['and', 'of', 'for', 'the', 'na']);
+const titleCase = (s) =>
+  s.toLowerCase().replace(/[\p{L}'-]+/gu, (w, i) => (i > 0 && SMALL_WORDS.has(w) ? w : w[0].toUpperCase() + w.slice(1)));
 
 async function call(method, params = {}) {
   for (let attempt = 1; ; attempt++) {
@@ -76,6 +80,26 @@ const courses = await mapLimit(rawCourses, PARALLEL, async (c) => {
   };
 });
 
+// Subjects are module code prefixes (CS, MT, EP...), which is how students
+// know them. Each is named after the department most of its modules belong to.
+const rawDepartments = await call('App.Department.Read_Department', { syncId });
+const departmentOf = new Map();
+await mapLimit(rawDepartments, PARALLEL, async (d) => {
+  for (const x of await call('App.Department.Read_Module', { syncId, departments: [d.dpt_code] })) departmentOf.set(x.tmt_module, d.dpt_name);
+});
+const votes = new Map(); // prefix -> Map(department -> count)
+for (const module of byModule.keys()) {
+  const prefix = subjectOf(module);
+  if (!votes.has(prefix)) votes.set(prefix, new Map());
+  const dept = departmentOf.get(module);
+  if (dept) votes.get(prefix).set(dept, (votes.get(prefix).get(dept) || 0) + 1);
+}
+const subjects = {};
+for (const [prefix, counts] of votes) {
+  const top = [...counts].sort((a, b) => b[1] - a[1])[0];
+  subjects[prefix] = top ? titleCase(top[0]) : '';
+}
+
 // Selections in calendar links are "MODULE:GROUP,MODULE", so these characters can't appear in codes.
 for (const [module, events] of byModule) {
   for (const s of [module, ...events.map((e) => e.group || '')]) {
@@ -99,6 +123,7 @@ const index = {
   updated: Date.now(),
   courses: courses.filter((c) => c.m.length).sort((a, b) => a.n.localeCompare(b.n)),
   groups,
+  subjects,
 };
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index));
 

@@ -2,6 +2,9 @@
 
 const MAX_MODULES = 60; // same limit as the Worker
 const MAX_RESULTS = 40;
+// Broad courses (e.g. Science, MH201) list every subject's modules; past this
+// many, students pick their subjects first.
+const SUBJECT_STEP_OVER = 30;
 
 const $ = (id) => document.getElementById(id);
 
@@ -9,8 +12,11 @@ let index = null;
 let course = null;
 const ticked = new Set();
 const groupOf = new Map(); // module -> chosen group, absent = all groups
+const chosenSubjects = new Set();
 
 const norm = (s) => s.toLowerCase().replace(/\s+/g, ' ');
+const subjectOf = (m) => (m.match(/^[A-Za-z]+/) || [''])[0].toUpperCase(); // same as src/lib.js
+const shownModules = () => course.m.filter((m) => chosenSubjects.has(subjectOf(m)));
 
 // ---------- step 1: course ----------
 
@@ -39,14 +45,19 @@ function chooseCourse(c) {
   course = c;
   ticked.clear();
   groupOf.clear();
+  chosenSubjects.clear();
   for (const m of c.m) ticked.add(m);
+  const askSubjects = c.m.length > SUBJECT_STEP_OVER;
+  if (!askSubjects) for (const m of c.m) chosenSubjects.add(subjectOf(m));
   $('courseName').textContent = c.n;
   $('courseCode').textContent = c.c;
   $('coursePicker').hidden = true;
   $('courseChosen').hidden = false;
+  $('subjectsStep').hidden = !askSubjects;
   $('modulesStep').hidden = false;
   $('subscribeStep').hidden = false;
   $('moduleFilter').value = '';
+  if (askSubjects) renderSubjects();
   renderModules();
   updateLinks();
 }
@@ -54,9 +65,36 @@ function chooseCourse(c) {
 function changeCourse() {
   $('coursePicker').hidden = false;
   $('courseChosen').hidden = true;
+  $('subjectsStep').hidden = true;
   $('modulesStep').hidden = true;
   $('subscribeStep').hidden = true;
   $('courseSearch').focus();
+}
+
+// ---------- subjects (broad courses only) ----------
+
+function renderSubjects() {
+  const counts = new Map();
+  for (const m of course.m) counts.set(subjectOf(m), (counts.get(subjectOf(m)) || 0) + 1);
+  const name = (s) => index.subjects[s] || '';
+  const list = $('subjectList');
+  list.textContent = '';
+  for (const s of [...counts.keys()].sort((a, b) => name(a).localeCompare(name(b)) || a.localeCompare(b))) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.setAttribute('aria-pressed', 'false');
+    btn.innerHTML = '<span></span> <span class="muted"></span>';
+    btn.firstChild.textContent = name(s) ? `${s} · ${name(s)}` : s;
+    btn.lastChild.textContent = counts.get(s);
+    btn.addEventListener('click', () => {
+      const on = !chosenSubjects.has(s);
+      on ? chosenSubjects.add(s) : chosenSubjects.delete(s);
+      btn.setAttribute('aria-pressed', String(on));
+      renderModules();
+      updateLinks();
+    });
+    list.append(btn);
+  }
 }
 
 // ---------- step 2: modules ----------
@@ -64,7 +102,8 @@ function changeCourse() {
 function renderModules() {
   const list = $('moduleList');
   list.textContent = '';
-  for (const m of course.m) {
+  if (!chosenSubjects.size) list.innerHTML = '<li class="muted empty">Pick your subjects above to see their modules.</li>';
+  for (const m of shownModules()) {
     const li = document.createElement('li');
     li.dataset.module = m;
 
@@ -99,13 +138,13 @@ function renderModules() {
 
 function filterModules() {
   const q = norm($('moduleFilter').value.trim());
-  for (const li of $('moduleList').children) li.hidden = !!q && !norm(li.dataset.module).includes(q);
+  for (const li of $('moduleList').children) if (li.dataset.module) li.hidden = !!q && !norm(li.dataset.module).includes(q);
 }
 
 function setAll(on) {
   // Only the modules the filter shows, so "MT" + "Tick all" ticks maths only.
   for (const li of $('moduleList').children) {
-    if (li.hidden) continue;
+    if (li.hidden || !li.dataset.module) continue;
     const m = li.dataset.module;
     on ? ticked.add(m) : ticked.delete(m);
     li.querySelector('input').checked = on;
@@ -115,19 +154,20 @@ function setAll(on) {
 
 // ---------- step 3: links ----------
 
+const selectedModules = () => shownModules().filter((m) => ticked.has(m));
+
 function feedUrl() {
-  const m = course.m
-    .filter((x) => ticked.has(x))
+  const m = selectedModules()
     .map((x) => encodeURIComponent(x) + (groupOf.has(x) ? `:${encodeURIComponent(groupOf.get(x))}` : ''))
     .join(',');
   return `${location.origin}/cal.ics?c=${encodeURIComponent(course.c)}&m=${m}`;
 }
 
 function updateLinks() {
-  const n = ticked.size;
+  const n = selectedModules().length;
   const ok = n > 0 && n <= MAX_MODULES;
   $('selectionSummary').textContent =
-    n === 0 ? 'Tick at least one module.' : n > MAX_MODULES ? `${n} modules ticked. Untick the ones you don't take (at most ${MAX_MODULES}).` : `${n} module${n === 1 ? '' : 's'} in your calendar.`;
+    !chosenSubjects.size ? 'Pick your subjects first.' : n === 0 ? 'Tick at least one module.' : n > MAX_MODULES ? `${n} modules ticked. Untick the ones you don't take (at most ${MAX_MODULES}).` : `${n} module${n === 1 ? '' : 's'} in your calendar.`;
   $('selectionSummary').classList.toggle('error', !ok);
   $('subscribeStep').classList.toggle('disabled', !ok);
 

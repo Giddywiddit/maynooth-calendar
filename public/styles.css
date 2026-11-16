@@ -73,6 +73,16 @@ h2 {
   gap: 10px;
 }
 
+/* Steps are numbered by CSS so a hidden step doesn't leave a gap. */
+main {
+  counter-reset: step;
+}
+
+.num::before {
+  counter-increment: step;
+  content: counter(step);
+}
+
 .num {
   display: inline-grid;
   place-items: center;
@@ -176,6 +186,38 @@ button.link {
   padding: 4px;
   cursor: pointer;
   white-space: nowrap;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chips button {
+  font: inherit;
+  font-size: 15px;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+
+.chips button .muted {
+  font-size: 13px;
+}
+
+.chips button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.chips button[aria-pressed='true'] .muted {
+  color: inherit;
+  opacity: 0.75;
 }
 
 .toolbar {

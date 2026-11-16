@@ -5,6 +5,9 @@ const DAYS = { Monday: 0, Tuesday: 1, Wednesday: 2, Thursday: 3, Friday: 4, Satu
 // Maynooth's grid uses one-hour periods: period 1 is 09:00, period 2 is 10:00...
 export const periodHour = (period) => 8 + Number(period);
 
+// The letters a module code starts with name its subject: CS181 -> CS.
+export const subjectOf = (module) => (module.match(/^[A-Za-z]+/) || [''])[0].toUpperCase();
+
 // Module codes can contain characters that don't belong in a file name ("ADF6/ADG600").
 export const slug = (s) => s.replace(/[^A-Za-z0-9_-]/g, (c) => `~${c.charCodeAt(0).toString(16)}`);
 
