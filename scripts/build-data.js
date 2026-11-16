@@ -113,17 +113,21 @@ for (const [prefix, counts] of votes) {
   subjects[prefix] = SUBJECT_NAMES[prefix] || (top ? titleCase(top[0]) : '');
 }
 
-// From third year, Maths splits into Applied (listed in names/subjects.json from
-// the MH201 course page) and Pure (every other 300/400-level MT module).
+// Some subjects are exact module lists from the MH201 course page
+// (names/subjects.json), e.g. Pure and Applied Maths. A module can be in
+// several (Number Theory is in both, Pure includes some ST modules). It keeps
+// its code-letter subject unless a list with the same letters claims it, so a
+// Pure MT module leaves plain Mathematics but ST301 stays in Statistics too.
 const streams = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'names', 'subjects.json'), 'utf8'));
-const applied = new Set(streams['MT-applied'].modules);
-const moduleSubject = {};
+const moduleSubjects = {};
 for (const module of byModule.keys()) {
   const base = module.split('_')[0];
-  if (/^MT[34]/.test(base)) moduleSubject[module] = applied.has(base) ? 'MT-applied' : 'MT-pure';
+  const listed = Object.keys(streams).filter((key) => streams[key].modules.includes(base));
+  if (!listed.length) continue;
+  const own = subjectOf(module);
+  moduleSubjects[module] = listed.some((key) => key.startsWith(`${own}-`)) ? listed : [own, ...listed];
 }
-subjects['MT-applied'] = streams['MT-applied'].name;
-subjects['MT-pure'] = 'Mathematics (Pure)';
+for (const [key, { name }] of Object.entries(streams)) subjects[key] = name;
 
 // Selections in calendar links are "MODULE:GROUP,MODULE", so these characters can't appear in codes.
 for (const [module, events] of byModule) {
@@ -149,7 +153,7 @@ const index = {
   courses: courses.filter((c) => c.m.length).sort((a, b) => a.n.localeCompare(b.n)),
   groups,
   subjects,
-  moduleSubject,
+  moduleSubjects,
   // Module titles aren't in the timetable data; names/modules.json is filled in by hand.
   names: JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'names', 'modules.json'), 'utf8')),
 };

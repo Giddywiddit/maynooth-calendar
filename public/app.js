@@ -15,10 +15,10 @@ const groupOf = new Map(); // module -> chosen group, absent = all groups
 const chosenSubjects = new Set();
 
 const norm = (s) => s.toLowerCase().replace(/\s+/g, ' ');
-// The code's letters (as in src/lib.js), unless the module belongs to a split subject like Pure Maths.
-const subjectOf = (m) => index.moduleSubject[m] || (m.match(/^[A-Za-z]+/) || [''])[0].toUpperCase();
+// The code's letters (as in src/lib.js), unless the module is on listed subjects like Pure Maths.
+const subjectsOf = (m) => index.moduleSubjects[m] || [(m.match(/^[A-Za-z]+/) || [''])[0].toUpperCase()];
 const moduleName = (m) => index.names[m] || index.names[m.split('_')[0]] || ''; // same as src/lib.js
-const shownModules =() => course.m.filter((m) => chosenSubjects.has(subjectOf(m)));
+const shownModules = () => course.m.filter((m) => subjectsOf(m).some((s) => chosenSubjects.has(s)));
 
 // ---------- step 1: course ----------
 
@@ -50,7 +50,7 @@ function chooseCourse(c) {
   chosenSubjects.clear();
   for (const m of c.m) ticked.add(m);
   const askSubjects = c.m.length > SUBJECT_STEP_OVER;
-  if (!askSubjects) for (const m of c.m) chosenSubjects.add(subjectOf(m));
+  if (!askSubjects) for (const m of c.m) for (const s of subjectsOf(m)) chosenSubjects.add(s);
   $('courseName').textContent = c.n;
   $('courseCode').textContent = c.c;
   $('coursePicker').hidden = true;
@@ -77,7 +77,7 @@ function changeCourse() {
 
 function renderSubjects() {
   const counts = new Map();
-  for (const m of course.m) counts.set(subjectOf(m), (counts.get(subjectOf(m)) || 0) + 1);
+  for (const m of course.m) for (const s of subjectsOf(m)) counts.set(s, (counts.get(s) || 0) + 1);
   const name = (s) => index.subjects[s] || '';
   const list = $('subjectList');
   list.textContent = '';
