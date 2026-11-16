@@ -1,0 +1,15 @@
+{
+  "name": "maynooth-calendar",
+  "private": true,
+  "type": "module",
+  "description": "Unofficial: subscribe to a Maynooth University timetable in Google, Apple or Outlook calendar.",
+  "scripts": {
+    "data": "node scripts/build-data.js",
+    "dev": "wrangler dev",
+    "test": "node --test test/",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.163.0"
+  }
+}

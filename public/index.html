@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Maynooth Timetable Calendar</title>
+    <meta name="description" content="Put your Maynooth University timetable in Google, Apple or Outlook calendar. It updates itself every day." />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Maynooth Timetable Calendar</h1>
+        <p class="lede">Your Maynooth University timetable in Google, Apple or Outlook calendar. Subscribe once and it keeps itself up to date.</p>
+      </header>
+
+      <section aria-labelledby="step1">
+        <h2 id="step1"><span class="num">1</span> Find your course</h2>
+        <div id="coursePicker">
+          <input id="courseSearch" type="search" placeholder="Course name, code or CAO code (e.g. MH601)" autocomplete="off" aria-controls="courseResults" disabled />
+          <ul id="courseResults" class="results" role="listbox"></ul>
+        </div>
+        <div id="courseChosen" class="chosen" hidden>
+          <div>
+            <strong id="courseName"></strong>
+            <span id="courseCode" class="muted"></span>
+          </div>
+          <button id="changeCourse" type="button" class="link">Change</button>
+        </div>
+        <p id="loadError" class="error" hidden>Couldn't load the timetable. Refresh the page to try again.</p>
+      </section>
+
+      <section id="modulesStep" aria-labelledby="step2" hidden>
+        <h2 id="step2"><span class="num">2</span> Untick modules you don't take</h2>
+        <p class="muted">If a module is split into groups, pick yours so you only get your own classes.</p>
+        <div class="toolbar">
+          <input id="moduleFilter" type="search" placeholder="Filter modules" autocomplete="off" />
+          <button id="tickAll" type="button" class="link">Tick all</button>
+          <button id="untickAll" type="button" class="link">Untick all</button>
+        </div>
+        <ul id="moduleList" class="modules"></ul>
+      </section>
+
+      <section id="subscribeStep" aria-labelledby="step3" hidden>
+        <h2 id="step3"><span class="num">3</span> Add it to your calendar</h2>
+        <p id="selectionSummary" class="muted"></p>
+        <div id="subscribeButtons" class="buttons">
+          <a id="googleLink" class="button" target="_blank" rel="noopener">Google Calendar</a>
+          <a id="appleLink" class="button">Apple Calendar</a>
+          <a id="outlookLink" class="button" target="_blank" rel="noopener">Outlook</a>
+        </div>
+        <div class="copy">
+          <input id="feedUrl" type="text" readonly aria-label="Calendar link" />
+          <button id="copyLink" type="button">Copy link</button>
+        </div>
+        <p class="muted small">Calendar apps check for changes on their own schedule. Google can take up to a day to show a timetable change. To change your modules later, make a new link here and remove the old calendar.</p>
+      </section>
+
+      <footer>
+        <p>Unofficial student project, not affiliated with Maynooth University. Times come from the public <a href="https://timetable.maynoothuniversity.ie" target="_blank" rel="noopener">MU timetable</a><span id="updated"></span>. Always check it if something looks wrong.</p>
+      </footer>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>

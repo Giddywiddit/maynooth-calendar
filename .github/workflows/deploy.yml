@@ -1,0 +1,31 @@
+# Refreshes the timetable data and deploys the site every day, after
+# Maynooth's own sync at 06:30 UTC. Needs two repository secrets:
+#   CLOUDFLARE_API_TOKEN   (template "Edit Cloudflare Workers")
+#   CLOUDFLARE_ACCOUNT_ID
+name: Deploy
+
+on:
+  schedule:
+    - cron: '30 7 * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run data
+      - run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

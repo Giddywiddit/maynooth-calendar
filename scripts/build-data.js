@@ -1,0 +1,106 @@
+// Downloads Maynooth's public timetable and writes public/data/:
+//   index.json      courses, their modules, and each module's groups
+//   m/<module>.json every class of that module for the year
+//
+// Maynooth syncs its timetable once a day (06:30 UTC), so this runs daily after that.
+//
+//   node scripts/build-data.js
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { periodHour, slug, weekEvents } from '../src/lib.js';
+
+const API = 'https://timetable.maynoothuniversity.ie/api/';
+const OUT = path.join(import.meta.dirname, '..', 'public', 'data');
+const PARALLEL = 4; // keep the load on Maynooth's server small
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function call(method, params = {}) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': 'maynooth-calendar (unofficial student calendar feed)' },
+        body: JSON.stringify({ jsonrpc: '2.0', method, params, id: 1 }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = await res.json();
+      if (body.error) throw new Error(JSON.stringify(body.error));
+      return body.result;
+    } catch (err) {
+      if (attempt === 3) throw new Error(`${method} failed: ${err.message}`);
+      await sleep(3000 * attempt);
+    }
+  }
+}
+
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: limit }, worker));
+  return out;
+}
+
+const syncId = await call('App.Admin.Read_Sync_Active');
+const weeks = await call('App.Timetable.Read_Period_Week', { syncId });
+console.log(`sync ${syncId}, ${weeks.length} weeks`);
+
+const byModule = new Map();
+await mapLimit(weeks, PARALLEL, async (w) => {
+  const [grid] = await call('App.Module.Read_Timetable', { syncId, period: `__w.${w.prd_week}` });
+  // Times come from period numbers; stop if Maynooth ever changes what a period means.
+  for (const [p, cue] of Object.entries(grid.cues.periods)) {
+    if (cue.from !== `${String(periodHour(p)).padStart(2, '0')}:00`) throw new Error(`period ${p} starts at ${cue.from}`);
+  }
+  for (const ev of weekEvents(grid, w.prd_week_start_date.slice(0, 10))) {
+    if (!byModule.has(ev.module)) byModule.set(ev.module, []);
+    byModule.get(ev.module).push(ev);
+  }
+});
+
+const rawCourses = await call('App.Department.Read_Course', { syncId });
+const courses = await mapLimit(rawCourses, PARALLEL, async (c) => {
+  const modules = await call('App.Department.Read_Module', { syncId, courses: [c.crs_code] });
+  return {
+    c: c.crs_code,
+    n: c.crs_name.replace(/\s+/g, ' ').trim(),
+    // Modules with no classes all year would only add noise.
+    m: modules.map((x) => x.tmt_module).filter((m) => byModule.has(m)),
+  };
+});
+
+// Selections in calendar links are "MODULE:GROUP,MODULE", so these characters can't appear in codes.
+for (const [module, events] of byModule) {
+  for (const s of [module, ...events.map((e) => e.group || '')]) {
+    if (/[,:]/.test(s)) throw new Error(`unexpected "," or ":" in ${JSON.stringify(s)}`);
+  }
+}
+
+fs.rmSync(OUT, { recursive: true, force: true });
+fs.mkdirSync(path.join(OUT, 'm'), { recursive: true });
+
+const groups = {};
+for (const [module, events] of byModule) {
+  events.sort((a, b) => a.start - b.start || a.name.localeCompare(b.name));
+  const g = [...new Set(events.map((e) => e.group).filter(Boolean))].sort();
+  if (g.length) groups[module] = g;
+  const compact = events.map((e) => ({ n: e.name, g: e.group || undefined, l: e.location || undefined, s: e.start, e: e.end, x: e.canceled ? 1 : undefined }));
+  fs.writeFileSync(path.join(OUT, 'm', `${slug(module)}.json`), JSON.stringify(compact));
+}
+
+const index = {
+  updated: Date.now(),
+  courses: courses.filter((c) => c.m.length).sort((a, b) => a.n.localeCompare(b.n)),
+  groups,
+};
+fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index));
+
+const total = [...byModule.values()].reduce((n, e) => n + e.length, 0);
+console.log(`${index.courses.length} courses, ${byModule.size} modules, ${total} classes -> ${path.relative(process.cwd(), OUT)}`);
