@@ -53,6 +53,18 @@ npm run dev    # http://localhost:8787
 npm test
 ```
 
+## Contributing
+
+Maynooth students, pull requests are welcome. Merged changes go live on the site the same day.
+
+Good first contributions:
+
+- **Module titles.** The timetable has codes but no titles, so `names/modules.json` is filled in by hand from course pages. Add the modules from your course.
+- **Subject lists.** `names/subjects.json` holds module lists for subjects that share code letters, such as Pure and Applied Maths. Add one for your course if it splits the same way.
+- **Wrong times or missing classes.** [Open an issue](../../issues) with your course code, the module and what the official timetable shows.
+
+To make a change: fork the repo, then `npm install`, `npm run data`, `npm run dev` and `npm test` (see [Develop](#develop)), and open a pull request saying what you changed and how you checked it.
+
 ## Self-hosting
 
 Only needed to run your own copy; using the site above needs none of this.

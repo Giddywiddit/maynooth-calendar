@@ -48,7 +48,8 @@ export function weekEvents(grid, monday) {
     const periods = Object.keys(classes).map(Number).sort((a, b) => a - b);
     for (const period of periods) {
       for (const c of classes[period]) {
-        const key = [c.abbreviation, c.name, c.extension.group, c.location].join('\u0000');
+        // Cancelled is part of the key, so a cancelled hour never merges into a class that is going ahead.
+        const key = [c.abbreviation, c.name, c.extension.group, c.location, c.canceled].join('\u0000');
         const prev = open.get(key);
         if (prev && prev.to === period) {
           prev.to = period + 1;
@@ -88,6 +89,21 @@ const escapeText = (s) => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').
 
 const icsTime = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 
+// One class's calendar UID: its start, name and room. Calendar apps use it to match an event across refreshes.
+export const uidOf = (ev) => `${icsTime(ev.s)}-${slug(ev.n)}-${slug(ev.l || '')}@maynooth-calendar`;
+
+// The same class can reach one feed twice: a class shared by several module codes ("AC324/AC524/AC624 L1"),
+// or lectures of a module picked with two groups. Calendar apps drop or reject repeated UIDs, so keep the first.
+export function dedupe(events) {
+  const seen = new Set();
+  return events.filter((ev) => {
+    const uid = uidOf(ev);
+    if (seen.has(uid)) return false;
+    seen.add(uid);
+    return true;
+  });
+}
+
 // RFC 5545: lines over 75 octets continue on the next line after a space.
 const encoder = new TextEncoder();
 function fold(line) {
@@ -125,7 +141,7 @@ export function toIcs(events, { name, updated }) {
   for (const ev of events) {
     lines.push(
       'BEGIN:VEVENT',
-      `UID:${icsTime(ev.s)}-${slug(ev.n)}-${slug(ev.l || '')}@maynooth-calendar`,
+      `UID:${uidOf(ev)}`,
       `DTSTAMP:${stamp}`,
       `DTSTART:${icsTime(ev.s)}`,
       `DTEND:${icsTime(ev.e)}`,

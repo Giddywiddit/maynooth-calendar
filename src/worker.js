@@ -4,9 +4,10 @@
 //     m  modules to include, each optionally limited to one group
 //     c  course code, only used to name the calendar
 
-import { inGroup, moduleName, parseSelection, slug, toIcs } from './lib.js';
+import { dedupe, inGroup, moduleName, parseSelection, slug, toIcs } from './lib.js';
 
 const MAX_MODULES = 60;
+const MAX_NAME = 80;
 
 async function readJson(env, base, file) {
   const res = await env.ASSETS.fetch(new URL(`/data/${file}`, base));
@@ -19,6 +20,7 @@ async function calendar(url, env) {
   if (selection.length > MAX_MODULES) return new Response(`At most ${MAX_MODULES} modules.`, { status: 400 });
 
   const index = await readJson(env, url, 'index.json');
+  if (!index) return new Response('Timetable data is missing. Try again later.', { status: 503, headers: { 'Retry-After': '3600' } });
   const lists = await Promise.all(
     selection.map(async ({ module, group }) => {
       const title = moduleName(index.names, module);
@@ -26,9 +28,9 @@ async function calendar(url, env) {
       return events.filter((ev) => inGroup(ev, group)).map((ev) => (title ? { ...ev, t: title } : ev));
     }),
   );
-  const events = lists.flat().sort((a, b) => a.s - b.s);
+  const events = dedupe(lists.flat().sort((a, b) => a.s - b.s));
 
-  const course = url.searchParams.get('c');
+  const course = url.searchParams.get('c')?.slice(0, MAX_NAME);
   const body = toIcs(events, { name: course ? `${course} timetable` : 'Maynooth timetable', updated: index.updated });
   return new Response(body, {
     headers: {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dublinToUtc, inGroup, moduleName, parseSelection, slug, toIcs, weekEvents } from '../src/lib.js';
+import { dedupe, dublinToUtc, inGroup, moduleName, parseSelection, slug, toIcs, uidOf, weekEvents } from '../src/lib.js';
 
 const cls = (name, extra = {}) => ({
   substitution: false,
@@ -98,4 +98,20 @@ test('toIcs writes valid escaped, folded events', () => {
   assert.equal(ics.match(/BEGIN:VEVENT/g).length, 2);
   for (const line of lines) assert.ok(Buffer.byteLength(line) <= 75, `line too long: ${line}`);
   assert.ok(lines.some((l) => l.startsWith(' ')), 'long summary is folded');
+});
+
+test('weekEvents does not merge a cancelled hour into a class going ahead', () => {
+  const grid = { days: { Monday: { classes: { 1: [cls('CS181/L1', { canceled: true })], 2: [cls('CS181/L1')] } } } };
+  const events = weekEvents(grid, '2026-11-16');
+  assert.deepEqual(events.map((e) => [e.canceled, new Date(e.start).toISOString().slice(11, 16), new Date(e.end).toISOString().slice(11, 16)]), [
+    [true, '09:00', '10:00'],
+    [false, '10:00', '11:00'],
+  ]);
+});
+
+test('dedupe keeps one copy of a class that reaches a feed twice', () => {
+  const shared = { n: 'AC324/AC524/AC624 L1', l: 'CB9', s: Date.UTC(2026, 8, 23, 10), e: Date.UTC(2026, 8, 23, 11) };
+  const other = { ...shared, l: 'CB1' };
+  assert.deepEqual(dedupe([shared, { ...shared }, other]), [shared, other]);
+  assert.equal(uidOf(shared), '20260923T100000Z-AC324~2fAC524~2fAC624~20L1-CB9@maynooth-calendar');
 });

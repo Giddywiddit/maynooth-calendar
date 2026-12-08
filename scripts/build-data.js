@@ -136,6 +136,15 @@ for (const [module, events] of byModule) {
   }
 }
 
+// A nearly empty timetable (between academic years, or a broken sync) would wipe every subscriber's calendar on
+// deploy. Stop instead, so the last good data stays live. A normal year has about 2,000 modules and 60,000 classes.
+const total = [...byModule.values()].reduce((n, e) => n + e.length, 0);
+const MIN_MODULES = 200;
+const MIN_CLASSES = 5000;
+if ((byModule.size < MIN_MODULES || total < MIN_CLASSES) && !process.env.ALLOW_SMALL_TIMETABLE) {
+  throw new Error(`only ${byModule.size} modules and ${total} classes (expected at least ${MIN_MODULES} and ${MIN_CLASSES}); not publishing. Set ALLOW_SMALL_TIMETABLE=1 to publish anyway.`);
+}
+
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, 'm'), { recursive: true });
 
@@ -159,5 +168,4 @@ const index = {
 };
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index));
 
-const total = [...byModule.values()].reduce((n, e) => n + e.length, 0);
 console.log(`${index.courses.length} courses, ${byModule.size} modules, ${total} classes -> ${path.relative(process.cwd(), OUT)}`);
